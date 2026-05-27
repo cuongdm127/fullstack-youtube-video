@@ -1,0 +1,10 @@
+{
+    "pixabay_api_key": "YOUR_PIXABAY_API_KEY",
+    "groq_api_key": "YOUR_GROQ_API_KEY",
+    "ffmpeg_path": "ffmpeg.exe",
+    "ffprobe_path": "ffprobe.exe",
+    "download_dir": "downloads",
+    "jobs_dir": "jobs",
+    "niche": "God Says",
+    "background_images_dir": "temp_assets"
+}

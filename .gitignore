@@ -1,0 +1,22 @@
+# Binaries
+ffmpeg.exe
+ffmpeg.zip
+ffplay.exe
+ffprobe.exe
+
+# Database & Logs
+status.db
+logs/
+
+# Assets & Data
+downloads/
+jobs/
+temp_assets/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Config & Secrets
+config.json
+.env

@@ -1,49 +1,39 @@
-# Kiến Trúc Hệ Thống: Production & Multi-Channel Distribution
+# Kiến Trúc Hệ Thống Video Automation (Harvesting & Broadcasting)
 
-Hệ thống được chia làm 2 tầng độc lập để tối ưu hóa nhân sự và tài nguyên máy tính.
+Hệ thống được thiết kế chuyên dụng để khai thác nội dung (Reup Audio) và phân phối hàng loạt lên mạng lưới kênh YouTube an toàn qua Omnilogin.
 
-## 1. Luồng Sản Xuất (Production Tool) - Dành cho User
-- **Mục tiêu:** Tạo ra "Nguyên liệu thô chuyên nghiệp".
-- **Quy trình:**
-    1. **Harvesting:** Quét kênh đối thủ, tải MP3 (yt-dlp).
-    2. **AI Analysis:** Viết Metadata chuẩn SEO, trích xuất Visual Keywords (Groq Cloud).
-    3. **Asset Mining:** Tải kho ảnh nền từ Pixabay dựa trên từ khóa AI.
-    4. **Master Rendering:** Dựng 1 video bản Master để người dùng kiểm tra chất lượng.
-- **Kết quả:** Thư mục `jobs/{video_id}` chứa đầy đủ Audio, Ảnh, Metadata. Trạng thái DB: `ready_to_broadcast`.
+## 1. Cấu Trúc Luồng Công Việc
 
-## 2. Luồng Phân Phối (Scheduler Uploader) - Tự động 100%
-- **Mục tiêu:** Phủ sóng 1 video lên N kênh mỗi ngày với mã MD5 độc nhất.
-- **Quy trình (Mỗi 24h):**
-    1. **Selection:** Tự động chọn 1 Video ID có trạng thái `ready_to_broadcast`.
-    2. **Profile Sync:** Lấy danh sách Profile đang hoạt động từ Omnilogin API.
-    3. **On-the-fly Broadcast Loop (Duyệt từng Profile):**
-        - **Unique Rendering:** Render 1 bản video độc nhất (Shuffle ảnh + Color Filter) dành riêng cho Profile đó.
-        - **API Trigger:** Gửi POST tới `/ai-app/{id}/run` hoặc `/automation/workflow/start`.
-        - **Data Payload:** Truyền dữ liệu Title, Desc, Video Path từ `metadata.json` vào robot Omnilogin.
-        - **Logging:** Lưu lịch sử upload để tránh trùng lặp.
-        - **Cleanup:** Xóa bản render tạm sau khi upload xong để tiết kiệm bộ nhớ.
-    4. **Finalize:** Sau khi up đủ N Profile, đổi trạng thái Video thành `fully_broadcasted`.
+### Luồng 1: Production Tool GUI (Sản xuất nguyên liệu)
+Dành cho người dùng thao tác qua giao diện đồ họa (Tkinter) để tạo ra kho "nguyên liệu sạch".
+1.  **Harvester:** Quét kênh đối thủ, tải MP3 chất lượng cao.
+2.  **Processor (AI):** Gọi Groq Cloud (Llama 3) để viết lại Metadata chuẩn SEO bản gốc.
+3.  **SEO Filenaming:** Tự động sinh tên file vật lý chuẩn SEO dạng `slug-ten-video.mp4`.
+4.  **Miner:** Tải tự động 20-30 ảnh nền từ Pixabay ném vào folder `backgrounds` của Job.
+5.  **Database:** Lưu thông tin, tự động lập lịch phát sóng và chống trùng lặp Job.
 
-## 3. Quản lý Trạng thái (Database Schema - SQLite)
+### Luồng 2: Scheduler Uploader (Phân phối đa kênh đa biến)
+Chạy tự động hàng ngày để phủ sóng nội dung lên mạng lưới Profile Omnilogin.
+1.  **Selection:** Chọn Job có trạng thái `ready_to_broadcast` từ Database.
+2.  **Multi-Variant Generation (On-the-fly):** Với mỗi Profile, hệ thống tạo ra các biến thể độc nhất:
+    *   **Metadata Morphing:** Gọi AI viết lại Title/Description riêng cho từng kênh (không kênh nào trùng văn bản).
+    *   **Unique Thumbnail:** Tự động chọn ảnh nền khác và render Thumbnail mới cho từng kênh.
+    *   **Unique Video:** Render video với mã **MD5 độc nhất** (Shuffle ảnh + Color Filter).
+3.  **Playwright Uploader:** 
+    *   Mở trình duyệt Omnilogin sạch.
+    *   Tự động tắt popup, ESC hashtag gợi ý.
+    *   Điền Metadata biến thể và upload video/thumbnail với tên file khớp nhau.
+    *   Xác thực kết quả qua `aria-checked` và đóng trình duyệt.
+4.  **Cleanup:** Xóa toàn bộ file tạm sau khi upload thành công để tiết kiệm bộ nhớ.
 
-### Bảng `audios` (Kho nội dung gốc)
-- `id` (PK): Video ID gốc.
-- `title`, `source_channel`, `file_path`.
-- `status`: `pending`, `ready_to_broadcast`, `fully_broadcasted`.
+## 2. Quản Lý Trạng Thái (Database 4 Bảng)
+*   `audios`: Kho nhạc gốc và trạng thái sản xuất.
+*   `profiles`: Danh sách kênh đồng bộ từ Omnilogin API.
+*   `broadcast_jobs`: Kế hoạch đăng bài, chống lập lịch trùng lặp.
+*   `upload_history`: Nhật ký chi tiết Video X đã up lên Profile Y, đảm bảo mỗi kênh chỉ up video đó 1 lần.
 
-### Bảng `profiles` (Danh sách kênh)
-- `id` (PK): Profile ID từ Omnilogin.
-- `name`: Tên kênh/profile.
-- `status`: `active`, `disabled`.
-
-### Bảng `broadcast_jobs` (Lập lịch hàng ngày)
-- `id` (PK).
-- `audio_id` (FK).
-- `scheduled_date`: Ngày dự định đăng bài.
-- `status`: `waiting`, `running`, `completed`.
-
-### Bảng `upload_history` (Chống trùng lặp tuyệt đối)
-- `audio_id` (FK).
-- `profile_id` (FK).
-- `upload_time`, `youtube_url`, `status`.
-- *Khóa chính (PK) là cặp [audio_id + profile_id].*
+## 3. Công Nghệ Sử Dụng
+*   **Ngôn ngữ:** Python 3.11+
+*   **Điều khiển trình duyệt:** Playwright (Chromium over CDP).
+*   **AI:** Groq API (Llama 3.1 8B).
+*   **Media:** FFmpeg, Pillow.

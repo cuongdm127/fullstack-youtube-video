@@ -1,36 +1,30 @@
-# Trạng Thái Dự Án & Lộ Trình Phát Triển (Cập nhật 2026)
+# Trạng Thái Dự Án & Lộ Trình Phát Triển
 
 ## 1. Trạng Thái Hiện Tại (Current Status)
 
-Dự án đã hoàn thành các module xử lý lõi và kiểm thử toàn trình thành công cho 1 video.
+Hệ thống đã hoàn thiện 100% các module kỹ thuật và logic "tàng hình" trước YouTube.
 
-| Module | File | Trạng thái | Ghi chú |
+| Module | File | Trạng thái | Chức năng |
 | :--- | :--- | :--- | :--- |
-| **Harvester** | `core/harvester.py` | Hoàn thành | Tải nhạc chuẩn, hỗ trợ limit. |
-| **Processor** | `core/processor.py` | Hoàn thành | AI viết SEO, trích xuất Visual Keywords. |
-| **Renderer** | `core/renderer.py` | Hoàn thành | Hỗ trợ Unique MD5 (Shuffle + Filter). |
-| **Miner** | `core/miner.py` | Hoàn thành | Tải ảnh Pixabay tự động. |
-| **Database** | `core/database.py` | Hoàn thành | Cấu trúc 4 bảng chặt chẽ. |
-| **Production Tool** | `production_tool.py` | Hoàn thành | Dành cho người dùng non-IT. |
+| **Harvester** | `core/harvester.py` | Hoàn thành | Tải nhạc, hỗ trợ @handle, playlist. |
+| **Processor** | `core/processor.py` | Hoàn thành | Metadata Morphing & SEO Slug Filenaming. |
+| **Miner** | `core/miner.py` | Hoàn thành | Tải ảnh Pixabay tự động vào folder Job. |
+| **Renderer** | `core/renderer.py` | Hoàn thành | Render gối đầu, Unique MD5 (Shuffle/Filter). |
+| **Uploader** | `core/uploader.py` | Hoàn thành | Playwright Robot Gen 10 (Verify/Popup/ESC). |
+| **Database** | `core/database.py` | Hoàn thành | Quản lý 4 bảng, chống trùng lặp Job tuyệt đối. |
+| **Production GUI** | `production_tool_gui.py` | Hoàn thành | Giao diện siêu tốc (v2.2). |
+| **Scheduler** | `scheduler_uploader.py` | Hoàn thành | Phân phối đa kênh đa biến (v2.5). |
 
-## 2. Những Gì Còn Thiếu (Gaps)
-- **Omnilogin Integration:** Module gọi API Omnilogin để đồng bộ Profile và kích hoạt kịch bản.
-- **Scheduler Uploader:** Script tự động hóa hoàn toàn việc phân phối đa kênh hàng ngày.
+## 2. Những Gì Đã Làm Được
+*   [x] Tái cấu trúc thư mục chuyên nghiệp.
+*   [x] Robot Playwright siêu bền bỉ, vượt mọi rào cản UI của YouTube Studio.
+*   [x] Cơ chế **Metadata Morphing**: Mỗi kênh 1 bộ SEO khác nhau.
+*   [x] Cơ chế **Unique Thumbnail**: Mỗi kênh 1 ảnh bìa khác nhau.
+*   [x] Cơ chế **Unique MD5**: Mỗi kênh 1 file vật lý khác nhau.
+*   [x] Tên file chuẩn SEO (slug format).
+*   [x] Báo cáo Telegram chi tiết từng kênh.
 
-## 3. Lộ Trình Tiếp Theo (Next Steps)
-
-### Bước 1: Hoàn tất Sản xuất (Done ✅)
-- [x] Cập nhật `core/database.py` với 4 bảng.
-- [x] Viết script `production_tool.py`.
-
-### Bước 2: Tích hợp Omnilogin API
-- [ ] Viết `core/omnilogin.py` để kết nối Local API (Port 35353).
-- [ ] Đồng bộ hóa danh sách Profile từ Omnilogin vào Database.
-
-### Bước 3: Phát triển Scheduler Uploader
-- [ ] Viết `scheduler_uploader.py` xử lý vòng lặp: Render tạm -> Upload -> Xóa tạm -> Ghi lịch sử.
-- [ ] Tích hợp cơ chế "On-the-fly Unique Rendering" cho từng Profile.
-
-### Bước 4: Kiểm thử & Vận hành
-- [ ] Chạy thử nghiệm quy trình Phủ sóng 1 video lên 3 Profile mẫu.
-- [ ] Hoàn thiện báo cáo trạng thái qua file Log hoặc Telegram.
+## 3. Giai Đoạn Tiếp Theo (Vận hành & Mở rộng)
+1.  **Scale Up:** Thực hiện chạy thử nghiệm phủ sóng 1 video lên 20+ Profile cùng lúc.
+2.  **GPU Tuning:** Tinh chỉnh FFmpeg để tận dụng tối đa card đồ họa (NVIDIA/AMD) giúp render gối đầu nhanh hơn nữa.
+3.  **Bảo trì:** Theo dõi sự thay đổi UI của YouTube để cập nhật Selectors kịp thời.

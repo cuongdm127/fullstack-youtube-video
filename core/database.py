@@ -105,11 +105,17 @@ class Database:
     def create_broadcast_job(self, audio_id, scheduled_date):
         with self.get_connection() as conn:
             cursor = conn.cursor()
+            # Kiểm tra xem đã có job nào đang chờ cho audio này chưa
+            cursor.execute("SELECT id FROM broadcast_jobs WHERE audio_id = ? AND status = 'waiting'", (audio_id,))
+            if cursor.fetchone():
+                return False # Đã có job, không tạo thêm
+                
             cursor.execute(
                 "INSERT INTO broadcast_jobs (audio_id, scheduled_date) VALUES (?, ?)",
                 (audio_id, scheduled_date)
             )
             conn.commit()
+            return True
 
     def get_jobs_for_today(self, date_str):
         with self.get_connection() as conn:
@@ -143,3 +149,17 @@ class Database:
                 (audio_id, profile_id)
             )
             return cursor.fetchone() is not None
+
+    def deactivate_profiles_not_in(self, active_ids):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            if active_ids:
+                placeholders = ','.join('?' * len(active_ids))
+                cursor.execute(
+                    f"UPDATE profiles SET status = 'inactive' WHERE id NOT IN ({placeholders})",
+                    active_ids
+                )
+            else:
+                cursor.execute("UPDATE profiles SET status = 'inactive'")
+            conn.commit()
+            return cursor.rowcount

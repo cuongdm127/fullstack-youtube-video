@@ -7,8 +7,8 @@ import random
 
 class Renderer:
     def __init__(self, ffmpeg_path="ffmpeg.exe", ffprobe_path="ffprobe.exe"):
-        self.ffmpeg = ffmpeg_path
-        self.ffprobe = ffprobe_path
+        self.ffmpeg = os.path.abspath(ffmpeg_path)
+        self.ffprobe = os.path.abspath(ffprobe_path)
 
     def get_audio_duration(self, audio_file):
         cmd = [

@@ -6,6 +6,7 @@ from core.processor import Processor
 from core.renderer import Renderer
 from core.database import Database
 from core.miner import Miner
+from core.notifier import TelegramNotifier
 
 def load_config():
     with open("config.json", "r", encoding="utf-8") as f:
@@ -21,6 +22,10 @@ def main():
     processor = Processor(groq_api_key=config["groq_api_key"])
     renderer = Renderer(ffmpeg_path=config["ffmpeg_path"], ffprobe_path=config["ffprobe_path"])
     miner = Miner(api_key=config["pixabay_api_key"])
+    notifier = TelegramNotifier(
+        token=config.get("telegram_bot_token", ""),
+        chat_id=config.get("telegram_chat_id", ""),
+    )
 
     clear_screen()
     print("================================================")
@@ -58,48 +63,67 @@ def main():
         return
 
     print(f"[+] Tìm thấy {len(pending_audios)} nội dung mới. Bắt đầu xử lý...")
+    notifier.production_start(len(pending_audios))
 
     for audio_id, title, channel, audio_full_path in pending_audios:
         print(f"\n--- Đang xử lý: {audio_id} ---")
         job_dir = os.path.join(config["jobs_dir"], audio_id)
         os.makedirs(job_dir, exist_ok=True)
+        display_title = title or audio_id
 
         # A. AI Metadata
         metadata_path = os.path.join(job_dir, "metadata.json")
         print("   > Đang gọi AI tạo Metadata SEO...")
-        metadata = processor.generate_metadata(audio_id, niche=config["niche"])
-        if metadata:
+        try:
+            metadata = processor.generate_metadata(audio_id, niche=config["niche"])
+            if not metadata:
+                raise ValueError("AI trả về kết quả rỗng")
             with open(metadata_path, "w", encoding="utf-8") as f:
                 json.dump(metadata, f, ensure_ascii=False, indent=2)
-        else:
-            print("   [!] Lỗi AI. Bỏ qua video này.")
+            display_title = metadata.get("title", display_title)
+            notifier.step_ok(display_title, "Tạo Metadata")
+        except Exception as e:
+            print(f"   [!] Lỗi AI. Bỏ qua video này.")
+            notifier.step_fail(display_title, "Tạo Metadata", e)
             continue
 
         # B. Miner (Tải ảnh)
         search_query = metadata.get('visual_query', config["niche"])
         print(f"   > Đang tải ảnh Pixabay ('{search_query}')...")
-        hits = miner.fetch_images(search_query, limit=20)
-        if not hits:
-            hits = miner.fetch_images(config["niche"], limit=20)
-        image_folder, _ = miner.download_images(hits, audio_id)
+        try:
+            hits = miner.fetch_images(search_query, limit=20)
+            if not hits:
+                hits = miner.fetch_images(config["niche"], limit=20)
+            image_folder, _ = miner.download_images(hits, audio_id)
+            notifier.step_ok(display_title, "Tải ảnh")
+        except Exception as e:
+            notifier.step_fail(display_title, "Tải ảnh", e)
+            continue
 
-        # C. Thiết kế Thumbnail Master
+        # C. Thumbnail
         print("   > Đang tạo Thumbnail Master...")
-        thumb_path = os.path.join(job_dir, "thumbnail.jpg")
-        processor.create_thumbnail(metadata["hook"], os.path.join(image_folder, os.listdir(image_folder)[0]), thumb_path)
+        try:
+            thumb_path = os.path.join(job_dir, "thumbnail.jpg")
+            processor.create_thumbnail(metadata["hook"], os.path.join(image_folder, os.listdir(image_folder)[0]), thumb_path)
+            notifier.step_ok(display_title, "Tạo Thumbnail")
+        except Exception as e:
+            notifier.step_fail(display_title, "Tạo Thumbnail", e)
+            continue
 
-        # D. Render Video Master (Để User kiểm tra)
+        # D. Render Video
         print("   > Đang render Video Master...")
-        output_video = os.path.join(job_dir, "video_master.mp4")
-        renderer.render_video(audio_full_path, image_folder, output_video)
+        try:
+            output_video = os.path.join(job_dir, "video_master.mp4")
+            renderer.render_video(audio_full_path, image_folder, output_video)
+            notifier.step_ok(display_title, "Render Video")
+        except Exception as e:
+            notifier.step_fail(display_title, "Render Video", e)
+            continue
 
         # E. Cập nhật trạng thái và lập lịch phát sóng
         db.update_audio_status(audio_id, 'ready_to_broadcast')
-        
-        # Mặc định lập lịch vào ngày mai
         tomorrow = (datetime.date.today() + datetime.timedelta(days=1)).strftime("%Y-%m-%d")
         db.create_broadcast_job(audio_id, tomorrow)
-        
         print(f"[V] HOÀN TẤT: {audio_id} đã sẵn sàng phát sóng vào ngày {tomorrow}.")
 
     print("\n================================================")

@@ -39,8 +39,9 @@ class Harvester:
             'no_warnings': True,
         }
         
-        if self.ffmpeg_path and os.path.exists(self.ffmpeg_path):
-            opts['ffmpeg_location'] = self.ffmpeg_path
+        ffmpeg_abs = os.path.abspath(self.ffmpeg_path) if self.ffmpeg_path else None
+        if ffmpeg_abs and os.path.exists(ffmpeg_abs):
+            opts['ffmpeg_location'] = ffmpeg_abs
             
         return opts
 
